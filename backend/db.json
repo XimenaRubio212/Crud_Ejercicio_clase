@@ -37,20 +37,12 @@
       "correo": "correo@correo.com"
     },
     {
-      "documento": "1005107316",
-      "nombre": "darcy rubio",
-      "genero_id": 2,
-      "ciudad_id": 3,
-      "correo": "darcyrubio@gmail.com",
-      "id": "3a2a"
-    },
-    {
+      "id": "f007",
       "documento": "1005107315",
-      "nombre": "Asly rubio",
-      "genero_id": 2,
-      "ciudad_id": 2,
-      "correo": "aslyrubio@gmail.com",
-      "id": "590e"
+      "nombre": "Asly ",
+      "genero_id": "3",
+      "ciudad_id": "3",
+      "correo": "asly@gmail.com"
     }
   ]
 }

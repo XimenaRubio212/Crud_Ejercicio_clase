@@ -1,11 +1,10 @@
-export const deleteUser = async (id) => {
-    try {
-        const respuesta = await fetch(`http://localhost:3001/usuarios/${id}`, {
+export const deleteUser = async (userId) => {
+    const solicitud = await fetch(`http://localhost:3000/usuarios/${userId}`, {
         method: 'DELETE',
-        });
-        return respuesta.ok;
-    } catch (error) {
-        console.error('Error al eliminar usuario:', error);
-        return null;
+    });
+    if (solicitud.ok) {
+        return true
+    } else {
+        return false
     }
 }

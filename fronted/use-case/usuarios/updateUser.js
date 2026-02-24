@@ -1,18 +1,13 @@
-export const updateUser = async (id, usuarioData) => {
-    try {
-        const respuesta = await fetch(`http://localhost:3001/usuarios/${id}`, {
-        method: 'PUT',
+// use-case/usuarios/updateUser.js
+export const updateUser = async (id, userData) => {
+    const url = `http://tu-api.com/usuarios/${id}`; // Cambia por tu URL
+    const resp = await fetch(url, {
+        method: 'PUT', // o 'PATCH'
+        body: JSON.stringify(userData),
         headers: {
             'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(usuarioData)
-        });
-
-        if (!respuesta.ok) throw new Error('Error al actualizar');
-
-        return await respuesta.json();
-    } catch (error) {
-        console.error('Error al actualizar usuario:', error);
-        return null;
-    }
+        }
+    });
+    const updatedUser = await resp.json();
+    return updatedUser;
 }

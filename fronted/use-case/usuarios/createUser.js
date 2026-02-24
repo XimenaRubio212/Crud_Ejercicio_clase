@@ -1,23 +1,18 @@
-// export const createUser = (documento, nombre, genero, ciudad, correo) => {
-//   console.log(documento, nombre, genero, ciudad, correo);
-// }
+export const createUser = async (documento, nombre, genero, ciudad, correo) => {
+  const solicitud = await fetch('http://localhost:3000/usuarios', {
+    method: 'POST',
+    body: JSON.stringify({
+      documento: documento,
+      nombre: nombre,
+      genero_id: genero,
+      ciudad_id: ciudad,
+      correo: correo
+    }),
+    headers: {
+      'Content-type': 'application/json; charset=UTF-8',
+    },
+  });
 
-export const createUser = async (usuarioData) => {
-  try {
-    const respuesta = await fetch('http://localhost:3001/usuarios', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(usuarioData)
-    });
-
-    if (!respuesta.ok) throw new Error('Error al guardar');
-    
-    const resultado = await respuesta.json();
-    return resultado;
-  } catch (error) {
-    console.error('Error al crear usuario:', error);
-    return null;
-  }
+  const respuesta = await solicitud.json();
+  return respuesta;
 }

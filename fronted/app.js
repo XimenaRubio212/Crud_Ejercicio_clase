@@ -1,24 +1,29 @@
-import { armarCiudades, armarGenero, AgregarUsuario } from "./components/index.js";
+// Importaciones
+import { armarCiudades, armarGenero } from "./components/index.js";
+import { armarCardUsuario } from "./components/usuarios.js";
 import { validar } from "./helpers/validarFormulario.js";
 import { ciudades, generos } from "./use-case/index.js";
+import { getUsers } from "./use-case/usuarios/getUsers.js";
 import { createUser } from "./use-case/usuarios/createUser.js";
-import { getUsuarios } from "./use-case/usuarios/getUsuarios.js";
-import { deleteUser } from "./use-case/usuarios/deleteUser.js";
-import { updateUser } from "./use-case/usuarios/updateUser.js";
+import { getUserById } from "./use-case/usuarios/getuserById.js"
+import { deleteUser } from "./use-case/usuarios/deleteUser.js"
 
+// variables
 const formulario = document.querySelector('form');
 const documento = document.querySelector("#documento");
 const nombre = document.querySelector("#nombre");
 const correo = document.querySelector("#correo");
 const divGeneros = document.getElementById("generos");
 const ciudad = document.querySelector("#ciudadId");
-const contenedorUsuarios = document.getElementById("lista-usuarios");
-const btnSubmit = formulario.querySelector('.btn');
+const divUsuarios = document.querySelector("#usuarios");
+let usuarioSeleccionado = null;
 
-// Variable para saber si estamos editando y qué id
-let usuarioEditandoId = null;
+// NUEVAS VARIABLES PARA EDICIÓN
+let editando = false;
+let idParaEditar = null;
 
-const reglas = {
+const reglas =
+{
   documento: { required: true, min: 8, max: 10, mensaje: "El campo es obligatorio" },
   nombre: { required: true, mensaje: "El campo es obligatorio" },
   genero: { required: true, mensaje: "Por favor seleccione su genero" },
@@ -26,125 +31,195 @@ const reglas = {
   correo: { required: true, mensaje: "El campo es obligatorio" }
 };
 
+// Métodos
+
+/**
+ * Función para validar los campos del formulario formulario
+ * 
+ * @param {HTMLFormElement} form - Formulario a validar
+ * @returns  {Object} - {esValido: boolean, documento: string, nombre: string, genero: string, ciuda: string, correo: string }
+ */
 const validarFormulario = (e) => {
   let respuesta = validar(e, reglas);
-  documento.classList.remove('error');
-  nombre.classList.remove('error');
+  documento.classList.remove('error')
+  nombre.classList.remove('error')
   ciudad.classList.remove('error');
-  divGeneros.classList.remove('error');
-  correo.classList.remove('error');
-
+  divGeneros.classList.remove('error')
+  correo.classList.remove('error')
   if (!respuesta.valido) {
-    if (respuesta.errores.documento) documento.classList.add('error');
-    if (respuesta.errores.nombre) nombre.classList.add('error');
-    if (respuesta.errores.ciudad) ciudad.classList.add('error');
-    if (respuesta.errores.genero) divGeneros.classList.add('error');
-    if (respuesta.errores.correo) correo.classList.add('error');
-    return { esValido: false };
+    if (respuesta.errores.documento) {
+      documento.classList.add('error')
+    }
+    if (respuesta.errores.nombre) {
+      nombre.classList.add('error')
+    }
+    if (respuesta.errores.ciudad) {
+      ciudad.classList.add('error')
+    }
+    if (respuesta.errores.genero) {
+      divGeneros.classList.add('error')
+    }
+    if (respuesta.errores.correo) {
+      correo.classList.add('error')
+    }
   }
+  if (!respuesta.valido) {
+    return {
+      esValido: respuesta.valido
+    }
+  } else {
+    return {
+      esValido: respuesta.valido,
+      documento: documento.value,
+      nombre: nombre.value,
+      genero: e.querySelector('input[name="genero"]:checked').value,
+      ciudad: ciudad.value,
+      correo: correo.value
+    }
+  }
+}
 
-  return {
-    esValido: true,
-    documento: documento.value,
-    nombre: nombre.value,
-    genero: e.querySelector('input[name="genero"]:checked').value,
-    ciudad: ciudad.value,
-    correo: correo.value
-  };
-};
+const crearUsuario = async (documento, nombre, genero, ciudad, correo) => {
+  const data = await createUser(documento, nombre, genero, ciudad, correo);
+  armarCardUsuario(divUsuarios, data);
+  limpiarFormulario();
+}
 
-const cargarUsuarios = async () => {
-  contenedorUsuarios.innerHTML = '';
-  
-  // Traer usuarios, ciudades y géneros al mismo tiempo
-  const [usuarios, datosCiudades, datosGeneros] = await Promise.all([
-    getUsuarios(),
-    ciudades(),
-    generos()
-  ]);
-
-  usuarios.forEach(usuario => {
-    // Buscar el nombre del género y la ciudad por su id
-    const generoEncontrado = datosGeneros.find(g => g.id == usuario.genero_id);
-    const ciudadEncontrada = datosCiudades.find(c => c.id == usuario.ciudad_id);
-
-    // Agregar los nombres al objeto usuario antes de renderizar
-    const usuarioCompleto = {
-      ...usuario,
-      genero_nombre: generoEncontrado ? generoEncontrado.genero : 'Sin género',
-      ciudad_nombre: ciudadEncontrada ? ciudadEncontrada.ciudad : 'Sin ciudad',
-    };
-
-    AgregarUsuario(contenedorUsuarios, usuarioCompleto);
-
-    const btnEliminar = contenedorUsuarios.querySelector(`[data-id="${usuario.id}"].btn-eliminar`);
-    const btnEditar = contenedorUsuarios.querySelector(`[data-id="${usuario.id}"].btn-editar`);
-
-    btnEliminar.addEventListener('click', async () => {
-      if (confirm(`¿Deseas eliminar a ${usuario.nombre}?`)) {
-        await deleteUser(usuario.id);
-        await cargarUsuarios();
-      }
-    });
-
-    btnEditar.addEventListener('click', () => {
-      usuarioEditandoId = usuario.id;
-      documento.value = usuario.documento;
-      nombre.value = usuario.nombre;
-      correo.value = usuario.correo;
-
-      const radioGenero = formulario.querySelector(`input[name="genero"][value="${usuario.genero_id}"]`);
-      if (radioGenero) radioGenero.checked = true;
-
-      ciudad.value = usuario.ciudad_id;
-      btnSubmit.textContent = 'Actualizar';
-      formulario.scrollIntoView({ behavior: 'smooth' });
-    });
+// NUEVA FUNCIÓN PARA PETICIÓN PUT
+const peticionActualizar = async (id, datos) => {
+  const resp = await fetch(`http://localhost:3000/usuarios/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(datos),
+    headers: { 'Content-type': 'application/json; charset=UTF-8' }
   });
-};
+  return await resp.json();
+}
 
+const consultarUsuario = async (usuarioId) => {
+  const data = await getUserById(usuarioId);
+  
+  // ACTIVAMOS MODO EDICIÓN
+  editando = true;
+  idParaEditar = usuarioId;
+
+  documento.value = data.documento;
+  nombre.value = data.nombre;
+  correo.value = data.correo;
+  formulario.elements['genero'].value = data.genero_id;
+  ciudad.value = data.ciudad_id;
+  
+  if (usuarioSeleccionado) {
+    formulario.querySelector('button').textContent = "Actualizar Datos";
+  }
+}
+
+/**
+ * Función para eliminar el usuario seleccionado
+ * 
+ * @param {Integer} usuarioId - Identificador del usuario
+ */
+const eliminarUsuario = (usuarioId) => {
+  // Agregamos la clase eliminando para dar una animación
+  usuarioSeleccionado.classList.add('eliminando')
+  // Escuchamos el evento que genera la eliminación del elemento
+  usuarioSeleccionado.addEventListener('transitionend', () => {
+    if (usuarioSeleccionado) {
+      // Validamos si el usuario fue eliminado
+      if (deleteUser(usuarioId)) {
+        // Eliminamos el elemento seleccionado
+        usuarioSeleccionado.remove()
+        // Limpiamos el elemento selecionado
+        usuarioSeleccionado = null;
+      }
+    }
+  }, { once: true }); // 'once' asegura que el evento se dispare solo una vez
+}
+
+const limpiarFormulario = () => {
+  formulario.reset();
+  editando = false;
+  idParaEditar = null;
+  usuarioSeleccionado = null;
+  formulario.querySelector('button').textContent = "Enviar";
+}
+
+// Eventos
+
+// Evento que se ejecuta al momento de terminar de cargar la página
 document.addEventListener("DOMContentLoaded", async () => {
   let datosCiudades = await ciudades();
   let datosGeneros = await generos();
+  let usuarios = await getUsers();
   armarGenero(divGeneros, datosGeneros);
-  armarCiudades(ciudad, datosCiudades);
-  await cargarUsuarios();
+  armarCiudades(ciudad, datosCiudades)
+  // Recorre los usuarios que llegan de la API
+  usuarios.forEach(usuario => {
+    armarCardUsuario(divUsuarios, usuario)
+  });
+})
+
+// EVENTO SUBMIT ACTUALIZADO CON LÓGICA DE EDICIÓN
+formulario.addEventListener("submit", async (e) => {
+  e.preventDefault()
+  const { esValido, documento, nombre, genero, ciudad, correo } = validarFormulario(e.target);
+  if (!esValido) return;
+
+  if (editando) {
+    // --- LÓGICA DE ACTUALIZACIÓN CON MANIPULACIÓN DE DOM ---
+    const datosActualizados = {
+        documento, 
+        nombre, 
+        genero_id: genero, 
+        ciudad_id: ciudad, 
+        correo
+    };
+
+    // 1. Enviamos la actualización a la API
+    await peticionActualizar(idParaEditar, datosActualizados);
+
+    // 2. MANIPULACIÓN DIRECTA DEL DOM
+    // Buscamos los elementos dentro de la tarjeta guardada y cambiamos su texto
+    // (Asegúrate de que en armarCardUsuario estas clases existan o cámbialas por las tuyas)
+    usuarioSeleccionado.querySelector('.nombre-val').textContent = nombre;
+    usuarioSeleccionado.querySelector('.documento-val').textContent = documento;
+    usuarioSeleccionado.querySelector('.genero-val').textContent = genero;
+    usuarioSeleccionado.querySelector('.ciudad-val').textContent = ciudad;
+    usuarioSeleccionado.querySelector('.correo-val').textContent = correo;
+
+    alert("Usuario actualizado correctamente");
+    limpiarFormulario();
+    
+  } else {
+    // Lógica original de crear
+    crearUsuario(documento, nombre, genero, ciudad, correo)
+  }
 });
 
-formulario.addEventListener("submit", async (e) => {
-  e.preventDefault();
-
-  const datosValidados = validarFormulario(e.target);
-  if (!datosValidados.esValido) return;
-
-  const usuarioData = {
-    documento: datosValidados.documento,
-    nombre: datosValidados.nombre,
-    genero_id: parseInt(datosValidados.genero),
-    ciudad_id: parseInt(datosValidados.ciudad),
-    correo: datosValidados.correo
-  };
-
-  // Si hay un id guardado, actualizamos, si no, creamos
-  if (usuarioEditandoId) {
-    const resultado = await updateUser(usuarioEditandoId, usuarioData);
-    if (resultado) {
-      alert('Usuario actualizado correctamente');
-      usuarioEditandoId = null;
-      btnSubmit.textContent = 'Enviar';
-      formulario.reset();
-      await cargarUsuarios();
-    } else {
-      alert('Error al actualizar el usuario');
+// Evento para detectar los clicks de la lista de usuarios
+divUsuarios.addEventListener('click', (e) => {
+  // Detectamos si el evento fue geneado en un elemento con la clase btn
+  const btn = e.target.closest('.btn');
+  // Si el evento no fue generado desde un elemento con la clase btn lo ignoramos
+  if (!btn) return;
+  // Buscamos entre los ancestros la card con el atributo data-card-id
+  const card = btn.closest('.card[data-card-id]');
+  // Validamos que la card exista
+  if (card) {
+    usuarioSeleccionado = card;
+    const cardId = card.dataset.cardId;
+    // identificamos que botón genero el evento dentro de la card
+    if (btn.classList.contains('delete')) {
+      // Preguntamos si desea eliminar el usuario seleccionado
+      if (confirm('¿Desea eliminar el usuaro seleccionado, no podremos recuperar la información?')) {
+        // Llamamos la función para eliminar el usuario seleccionado
+        eliminarUsuario(cardId)
+      } else {
+        // Limpiamos el elemento selecionado
+        usuarioSeleccionado = null
+      }
     }
-  } else {
-    const resultado = await createUser(usuarioData);
-    if (resultado) {
-      alert('Usuario guardado correctamente');
-      formulario.reset();
-      await cargarUsuarios();
-    } else {
-      alert('Error al guardar el usuario');
+    if (btn.classList.contains('edit')) {
+      consultarUsuario(cardId)
     }
   }
 });
